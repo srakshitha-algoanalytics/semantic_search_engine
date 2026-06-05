@@ -16,6 +16,15 @@ os.environ.setdefault("TRANSFORMERS_NO_FLAX", "1")
 from sentence_transformers import SentenceTransformer
 
 SUPPORTED_EXTENSIONS = (".doc", ".pdf")
+INDEX_SCHEMA_VERSION = 2
+
+
+TOC_HINTS = (
+    "table of contents",
+    "table of content",
+    "contents",
+    "index",
+)
 
 
 @dataclass
@@ -27,6 +36,8 @@ class PageRecord:
 
 
 class SemanticSearchEngine:
+    INDEX_SCHEMA_VERSION = INDEX_SCHEMA_VERSION
+
     def __init__(self, model_name: str = "all-MiniLM-L6-v2"):
         self.model_name = model_name
         self.model = SentenceTransformer(model_name)
@@ -57,6 +68,14 @@ class SemanticSearchEngine:
                 }
             )
         return manifest
+
+    @staticmethod
+    def is_toc_page(text: str) -> bool:
+        normalized = " ".join(text.lower().split())
+        if not normalized:
+            return False
+
+        return any(hint in normalized for hint in TOC_HINTS)
 
     @staticmethod
     def load_index_metadata(index_file: Path) -> dict:
@@ -106,7 +125,7 @@ class SemanticSearchEngine:
 
                     text = document.Range(Start=start, End=end).Text
                     clean_text = " ".join(text.split())
-                    if clean_text:
+                    if clean_text and not SemanticSearchEngine.is_toc_page(clean_text):
                         records.append(
                             PageRecord(
                                 doc_name=doc_path.name,
@@ -134,7 +153,7 @@ class SemanticSearchEngine:
         for page_number, page in enumerate(reader.pages, start=1):
             text = page.extract_text() or ""
             clean_text = " ".join(text.split())
-            if clean_text:
+            if clean_text and not SemanticSearchEngine.is_toc_page(clean_text):
                 records.append(
                     PageRecord(
                         doc_name=pdf_path.name,
@@ -187,6 +206,7 @@ class SemanticSearchEngine:
         corpus = [record.text for record in all_records]
         self.embeddings = self.model.encode(corpus, normalize_embeddings=True)
         self.index_metadata = {
+            "index_schema_version": INDEX_SCHEMA_VERSION,
             "source_docs_dir": str(docs_dir.resolve()),
             "created_at": datetime.now(timezone.utc).isoformat(),
             "document_manifest": self.build_document_manifest(doc_files),
@@ -231,7 +251,8 @@ class SemanticSearchEngine:
             SemanticSearchEngine.collect_indexable_files(docs_dir)
         )
         return (
-            metadata.get("source_docs_dir") == str(docs_dir.resolve())
+            metadata.get("index_schema_version") == INDEX_SCHEMA_VERSION
+            and metadata.get("source_docs_dir") == str(docs_dir.resolve())
             and metadata.get("document_manifest") == expected_manifest
         )
 
@@ -242,15 +263,16 @@ class SemanticSearchEngine:
         query_vec = self.model.encode([query], normalize_embeddings=True)[0]
         scores = self.embeddings @ query_vec
 
-        top_k = min(top_k, len(self.records))
-        top_indices = np.argsort(scores)[-top_k:][::-1]
+        ranked_indices = np.argsort(scores)[::-1]
 
         results = []
-        for rank, idx in enumerate(top_indices, start=1):
+        for idx in ranked_indices:
             record = self.records[idx]
+            if self.is_toc_page(record.text):
+                continue
             results.append(
                 {
-                    "rank": rank,
+                    "rank": len(results) + 1,
                     "score": float(scores[idx]),
                     "document": record.doc_name,
                     "doc_path": record.doc_path,
@@ -258,6 +280,8 @@ class SemanticSearchEngine:
                     "page_text": record.text,
                 }
             )
+            if len(results) >= min(top_k, len(self.records)):
+                break
         return results
 
 

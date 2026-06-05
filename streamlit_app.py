@@ -14,7 +14,7 @@ from semantic_search import SemanticSearchEngine
 st.set_page_config(page_title="Semantic Document Search", page_icon="🔎", layout="wide")
 
 st.title("Semantic Search for Word Documents and PDFs")
-st.caption("Search your files and show the full matching page content.")
+st.caption("Search your files and show the matched page preview.")
 
 
 @st.cache_resource
@@ -50,11 +50,14 @@ def render_result_card(item: dict) -> None:
                 )
             except Exception as exc:
                 st.warning(f"Preview unavailable: {exc}")
-        st.text(item["page_text"])
 
 
 def ensure_index(engine: SemanticSearchEngine, docs_dir: Path, index_file: Path) -> None:
-    current_key = (str(docs_dir.resolve()), str(index_file.resolve()))
+    current_key = (
+        str(docs_dir.resolve()),
+        str(index_file.resolve()),
+        SemanticSearchEngine.INDEX_SCHEMA_VERSION,
+    )
 
     if st.session_state.get("prepared_key") == current_key and st.session_state.get("index_ready"):
         return
