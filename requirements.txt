@@ -1,0 +1,8 @@
+numpy>=1.26.0
+sentence-transformers>=3.0.0
+pywin32>=306
+streamlit>=1.36.0
+transformers<4.47
+protobuf>=5.28.0,<6
+pypdf>=5.0.0
+PyMuPDF>=1.24.0
