@@ -91,11 +91,11 @@ def ensure_index(engine: SemanticSearchEngine, docs_dir: Path, index_file: Path)
 engine = get_engine()
 docs_dir = Path("documents/pdf_docs")
 index_file = Path("semantic_index.pkl")
-top_k = 3
 
 ensure_index(engine, docs_dir=docs_dir, index_file=index_file)
 
 query = st.text_input("Enter your search", placeholder="e.g., incident reporting procedure")
+top_k = st.slider("Number of results", min_value=3, max_value=5, value=3, step=1)
 
 col_search, col_clear = st.columns([1, 1])
 search_clicked = col_search.button("Search", type="primary", use_container_width=True)
