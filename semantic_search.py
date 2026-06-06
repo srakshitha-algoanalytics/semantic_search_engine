@@ -7,13 +7,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, List, Optional
 
-import numpy as np
+import numpy as np # type: ignore
 
 # Force transformers to skip TensorFlow/Flax backends to avoid protobuf conflicts.
 os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
 os.environ.setdefault("TRANSFORMERS_NO_FLAX", "1")
 
-from sentence_transformers import SentenceTransformer
+from sentence_transformers import SentenceTransformer # type: ignore
 
 SUPPORTED_EXTENSIONS = (".doc", ".pdf")
 INDEX_SCHEMA_VERSION = 2
