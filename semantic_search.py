@@ -16,14 +16,12 @@ os.environ.setdefault("TRANSFORMERS_NO_FLAX", "1")
 from sentence_transformers import SentenceTransformer # type: ignore
 
 SUPPORTED_EXTENSIONS = (".doc", ".pdf")
-INDEX_SCHEMA_VERSION = 2
+INDEX_SCHEMA_VERSION = 3
 
 
 TOC_HINTS = (
     "table of contents",
     "table of content",
-    "contents",
-    "index",
 )
 
 
@@ -268,7 +266,7 @@ class SemanticSearchEngine:
         results = []
         for idx in ranked_indices:
             record = self.records[idx]
-            if self.is_toc_page(record.text):
+            if record.page_number == 1 or self.is_toc_page(record.text):
                 continue
             results.append(
                 {

@@ -78,6 +78,7 @@ def main() -> None:
     corpus = [record.text for record in records]
     engine.embeddings = engine.model.encode(corpus, normalize_embeddings=True)
     engine.index_metadata = {
+        "index_schema_version": SemanticSearchEngine.INDEX_SCHEMA_VERSION,
         "source_docs_dir": str(args.docs_dir.resolve()),
         "document_manifest": SemanticSearchEngine.build_document_manifest(doc_files),
     }

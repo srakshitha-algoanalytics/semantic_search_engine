@@ -39,7 +39,7 @@ def render_pdf_page(doc_path: str, page_number: int, zoom: float = 2.0) -> bytes
 
 def render_result_card(item: dict) -> None:
     with st.container(border=True):
-        #st.markdown(f"### #{item['rank']} | score: {item['score']:.4f}")
+        st.markdown(f"### #{item['rank']} | score: {item['score']:.4f}")
         st.write(f"Document: {item['document']}")
         st.write(f"Page: {item['page']}")
         doc_path = item.get("doc_path")
