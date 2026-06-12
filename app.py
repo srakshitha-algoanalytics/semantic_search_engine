@@ -48,7 +48,8 @@ def render_pdf_page(doc_path: str, page_number: int, zoom: float = 2.0) -> bytes
 
 def render_result_card(item: dict) -> None:
     with st.container(border=True):
-        st.markdown(f"### #{item['rank']} | final_score: {item['score']:.4f}")
+        display_score = min(float(item["score"]), 0.9999)
+        st.markdown(f"### #{item['rank']} | final_score: {display_score:.4f}")
         st.write(f"TF-IDF score: {item['tfidf_score']:.4f}")
         st.write(f"Embedding score: {item['embedding_score']:.4f}")
         if item.get("exact_code_match"):
