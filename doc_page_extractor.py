@@ -5,10 +5,31 @@ from typing import List
 
 
 def clean_text(text: str) -> str:
+    """
+    Collapse whitespace in extracted document text.
+
+    Args:
+        text (str): Raw page text.
+
+    Returns:
+        str: Text with normalized whitespace.
+    """
     return " ".join((text or "").split())
 
 
 def extract_doc_pages(doc_path: Path) -> List[dict]:
+    """
+    Extract page-level text from a legacy Word document.
+
+    Args:
+        doc_path (Path): Path to the `.doc` file.
+
+    Returns:
+        List[dict]: Page metadata and extracted text.
+
+    Raises:
+        RuntimeError: If Microsoft Word automation support is unavailable.
+    """
     try:
         import win32com.client  # type: ignore
     except ImportError as exc:
@@ -61,6 +82,18 @@ def extract_doc_pages(doc_path: Path) -> List[dict]:
 
 
 def extract_pdf_pages(pdf_path: Path) -> List[dict]:
+    """
+    Extract page-level text from a PDF document.
+
+    Args:
+        pdf_path (Path): Path to the PDF file.
+
+    Returns:
+        List[dict]: Page metadata and extracted text.
+
+    Raises:
+        RuntimeError: If the PDF extraction dependency is unavailable.
+    """
     try:
         from pypdf import PdfReader  # type: ignore
     except ImportError as exc:
@@ -83,6 +116,16 @@ def extract_pdf_pages(pdf_path: Path) -> List[dict]:
 
 
 def main() -> None:
+    """
+    Extract one document and print its page records as JSON.
+
+    Returns:
+        None
+
+    Raises:
+        ValueError: If no input file is provided.
+        RuntimeError: If the input file type is unsupported.
+    """
     parser = argparse.ArgumentParser(description="Extract page text from one .doc or .pdf file")
     parser.add_argument("--file", required=False, type=Path)
     parser.add_argument("--doc", required=False, type=Path, help="Backward-compatible alias for --file")

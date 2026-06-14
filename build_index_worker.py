@@ -9,6 +9,19 @@ from semantic_search import PageRecord, SemanticSearchEngine
 
 
 def extract_pages_for_doc(doc_path: Path, timeout_seconds: int) -> List[PageRecord]:
+    """
+    Extract page records from one document in a subprocess.
+
+    Args:
+        doc_path (Path): Path to the document to extract.
+        timeout_seconds (int): Maximum extraction time in seconds.
+
+    Returns:
+        List[PageRecord]: Extracted page-level records.
+
+    Raises:
+        RuntimeError: If extraction times out or the subprocess fails.
+    """
     command = [
         sys.executable,
         str(Path(__file__).with_name("doc_page_extractor.py")),
@@ -32,6 +45,21 @@ def extract_pages_for_doc_with_retry(
     timeout_seconds: int,
     retry_timeout_seconds: int,
 ) -> List[PageRecord]:
+    """
+    Extract document pages and retry once with a longer timeout.
+
+    Args:
+        doc_path (Path): Path to the document to extract.
+        timeout_seconds (int): Timeout for the first extraction attempt.
+        retry_timeout_seconds (int): Timeout for the retry attempt.
+
+    Returns:
+        List[PageRecord]: Extracted page-level records.
+
+    Raises:
+        Exception: Re-raises the extraction error when retrying is disabled
+            or the retry also fails.
+    """
     try:
         return extract_pages_for_doc(doc_path, timeout_seconds)
     except Exception as first_error:
@@ -43,6 +71,16 @@ def extract_pages_for_doc_with_retry(
 
 
 def main() -> None:
+    """
+    Build and save the page-level semantic index from command-line arguments.
+
+    Returns:
+        None
+
+    Raises:
+        FileNotFoundError: If the document directory has no supported files.
+        RuntimeError: If no page content can be extracted.
+    """
     parser = argparse.ArgumentParser(description="Build a semantic index for Word documents")
     parser.add_argument("--docs-dir", required=True, type=Path)
     parser.add_argument("--index-file", required=True, type=Path)

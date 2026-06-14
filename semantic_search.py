@@ -37,6 +37,12 @@ class SemanticSearchEngine:
     INDEX_SCHEMA_VERSION = INDEX_SCHEMA_VERSION
 
     def __init__(self, model_name: str = "all-MiniLM-L6-v2"):
+        """
+        Initialize the search engine and sentence-transformer model.
+
+        Args:
+            model_name (str): Sentence-transformer model identifier.
+        """
         self.model_name = model_name
         self.model = SentenceTransformer(model_name)
         self.records: List[PageRecord] = []
@@ -45,6 +51,15 @@ class SemanticSearchEngine:
 
     @staticmethod
     def collect_indexable_files(docs_dir: Path) -> List[Path]:
+        """
+        Collect supported document files from a directory.
+
+        Args:
+            docs_dir (Path): Directory containing source documents.
+
+        Returns:
+            List[Path]: Sorted supported document paths.
+        """
         return [
             item
             for item in sorted(docs_dir.iterdir())
@@ -53,6 +68,15 @@ class SemanticSearchEngine:
 
     @staticmethod
     def build_document_manifest(files: List[Path]) -> List[dict]:
+        """
+        Build metadata used to detect source-document changes.
+
+        Args:
+            files (List[Path]): Documents included in the index.
+
+        Returns:
+            List[dict]: File names, paths, sizes, timestamps, and extensions.
+        """
         manifest = []
         for doc_file in files:
             stat = doc_file.stat()
@@ -69,6 +93,15 @@ class SemanticSearchEngine:
 
     @staticmethod
     def is_toc_page(text: str) -> bool:
+        """
+        Determine whether page text represents a table of contents.
+
+        Args:
+            text (str): Extracted page text.
+
+        Returns:
+            bool: True when the page contains a table-of-contents heading.
+        """
         normalized = " ".join(text.lower().split())
         if not normalized:
             return False
@@ -77,12 +110,33 @@ class SemanticSearchEngine:
 
     @staticmethod
     def load_index_metadata(index_file: Path) -> dict:
+        """
+        Load metadata from a saved index file.
+
+        Args:
+            index_file (Path): Pickled index path.
+
+        Returns:
+            dict: Saved index metadata.
+        """
         with index_file.open("rb") as f:
             payload = pickle.load(f)
         return payload.get("metadata", {})
 
     @staticmethod
     def _extract_pages_from_doc_via_word(doc_path: Path) -> List[PageRecord]:
+        """
+        Extract true page boundaries from a Word document using COM.
+
+        Args:
+            doc_path (Path): Path to the legacy Word document.
+
+        Returns:
+            List[PageRecord]: Searchable non-TOC page records.
+
+        Raises:
+            RuntimeError: If Word automation support is unavailable.
+        """
         # Uses Microsoft Word COM to get true page boundaries from legacy .doc files.
         try:
             import win32com.client  # type: ignore
@@ -141,6 +195,18 @@ class SemanticSearchEngine:
 
     @staticmethod
     def _extract_pages_from_pdf(pdf_path: Path) -> List[PageRecord]:
+        """
+        Extract searchable page records from a PDF document.
+
+        Args:
+            pdf_path (Path): Path to the PDF file.
+
+        Returns:
+            List[PageRecord]: Searchable non-TOC page records.
+
+        Raises:
+            RuntimeError: If the PDF extraction dependency is unavailable.
+        """
         try:
             from pypdf import PdfReader  # type: ignore
         except ImportError as exc:
@@ -164,6 +230,18 @@ class SemanticSearchEngine:
 
     @staticmethod
     def extract_pages_from_file(file_path: Path) -> List[PageRecord]:
+        """
+        Extract page records using the handler for the file extension.
+
+        Args:
+            file_path (Path): Path to a supported document.
+
+        Returns:
+            List[PageRecord]: Extracted page-level records.
+
+        Raises:
+            RuntimeError: If the file extension is unsupported.
+        """
         suffix = file_path.suffix.lower()
         if suffix == ".doc":
             return SemanticSearchEngine._extract_pages_from_doc_via_word(file_path)
@@ -176,6 +254,21 @@ class SemanticSearchEngine:
         docs_dir: Path,
         progress_callback: Optional[Callable[[int, int, str], None]] = None,
     ) -> None:
+        """
+        Extract documents and generate normalized page embeddings.
+
+        Args:
+            docs_dir (Path): Directory containing source documents.
+            progress_callback (Optional[Callable]): Optional indexing progress
+                callback receiving current count, total count, and status text.
+
+        Returns:
+            None
+
+        Raises:
+            FileNotFoundError: If no supported documents are found.
+            RuntimeError: If no searchable page content is extracted.
+        """
         doc_files = self.collect_indexable_files(docs_dir)
         if not doc_files:
             raise FileNotFoundError(
@@ -212,6 +305,18 @@ class SemanticSearchEngine:
         print(f"Indexed {len(self.records)} pages from {len(doc_files)} documents.")
 
     def save_index(self, index_file: Path) -> None:
+        """
+        Save records, embeddings, and metadata to disk.
+
+        Args:
+            index_file (Path): Destination pickle file.
+
+        Returns:
+            None
+
+        Raises:
+            RuntimeError: If no in-memory index is available.
+        """
         if self.embeddings is None or not self.records:
             raise RuntimeError("No in-memory index to save. Run build-index first.")
 
@@ -225,6 +330,15 @@ class SemanticSearchEngine:
             pickle.dump(payload, f)
 
     def load_index(self, index_file: Path) -> None:
+        """
+        Load records, embeddings, metadata, and model configuration.
+
+        Args:
+            index_file (Path): Saved pickle index path.
+
+        Returns:
+            None
+        """
         with index_file.open("rb") as f:
             payload = pickle.load(f)
 
@@ -237,6 +351,17 @@ class SemanticSearchEngine:
 
     @staticmethod
     def is_index_current(index_file: Path, docs_dir: Path, glob_pattern: str = "*.doc") -> bool:
+        """
+        Check whether an index matches the current source documents.
+
+        Args:
+            index_file (Path): Saved index path.
+            docs_dir (Path): Directory containing source documents.
+            glob_pattern (str): Retained compatibility argument.
+
+        Returns:
+            bool: True when schema, directory, and file manifest match.
+        """
         if not index_file.exists():
             return False
 
@@ -255,6 +380,19 @@ class SemanticSearchEngine:
         )
 
     def search(self, query: str, top_k: int = 3) -> List[dict]:
+        """
+        Rank indexed pages by semantic embedding similarity.
+
+        Args:
+            query (str): Search query.
+            top_k (int): Maximum number of results to return.
+
+        Returns:
+            List[dict]: Ranked page results and similarity scores.
+
+        Raises:
+            RuntimeError: If the index has not been built or loaded.
+        """
         if self.embeddings is None or not self.records:
             raise RuntimeError("Index is empty. Build or load an index first.")
 
@@ -284,6 +422,12 @@ class SemanticSearchEngine:
 
 
 def parse_args() -> argparse.Namespace:
+    """
+    Parse command-line arguments for index building and search.
+
+    Returns:
+        argparse.Namespace: Parsed command and options.
+    """
     parser = argparse.ArgumentParser(
         description="Semantic page-level search over .doc and .pdf files using sentence embeddings."
     )
@@ -307,6 +451,15 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    """
+    Run the requested command-line indexing or search operation.
+
+    Returns:
+        None
+
+    Raises:
+        FileNotFoundError: If a requested search index does not exist.
+    """
     args = parse_args()
     engine = SemanticSearchEngine()
 

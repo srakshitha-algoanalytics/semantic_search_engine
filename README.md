@@ -42,7 +42,7 @@ python semantic_search.py search --query "fire safety audit checklist" --top-k 3
 Run the UI:
 
 ```powershell
-streamlit run streamlit_app.py
+streamlit run app.py
 ```
 
 In the app:
